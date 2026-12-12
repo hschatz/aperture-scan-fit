@@ -17,9 +17,13 @@ aperture): that is what really pins down yBeam.
 xBeam is reported both in scan coordinates and relative to the beam axis (--axis, mm).
 In the code xBeam/yBeam are called xG/yG.
 
-Usage: python3 aperture_scan_fit.py [datafile] [--R 4] [--axis 37.92] [--I0 pA] [--nobkg]
+Input: comma-separated text file. Each data line is  index, x (mm), current (A);
+header lines (any line whose 2nd and 3rd fields are not numbers) are skipped.
+
+Usage: python3 aperture_scan_fit.py datafile [--R 4] [--axis 37.92] [--I0 pA] [--nobkg]
 """
 import argparse
+import os
 import numpy as np
 from scipy.stats import ncx2
 from scipy.optimize import curve_fit
@@ -79,18 +83,41 @@ def do_fit(x, y, R, I0_fixed=None, fit_bkg=True, yG_fixed=None):
     return f, names, unpack, p, cov, chi2
 
 
+def read_scan(path):
+    """Read a scan file: comma-separated, x = 2nd value, current = 3rd value.
+    Lines that do not have numbers in those fields (headers, blank lines) are skipped."""
+    xs, ys = [], []
+    with open(path) as fh:
+        for line in fh:
+            fields = line.strip().split(",")
+            if len(fields) < 3:
+                continue
+            try:
+                xv, yv = float(fields[1]), float(fields[2])
+            except ValueError:
+                continue
+            xs.append(xv)
+            ys.append(yv)
+    if len(xs) < 6:
+        raise SystemExit(f"{path}: only {len(xs)} data lines found "
+                         "(expected comma-separated lines: index, x [mm], current [A])")
+    x, y = np.array(xs), np.array(ys)
+    order = np.argsort(x)
+    return x[order], y[order]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("datafile", nargs="?", default="dec2026_1.dat")
+    ap.add_argument("datafile", help="scan file: comma-separated, index, x [mm], current [A]; header lines skipped")
     ap.add_argument("--R", type=float, default=4.0, help="aperture radius in mm (default 4)")
     ap.add_argument("--axis", type=float, default=37.92, help="beam-axis position in scan coordinates, mm (default 37.92)")
     ap.add_argument("--I0", type=float, default=None, help="known total beam current in pA (fixes I0)")
     ap.add_argument("--nobkg", action="store_true", help="no constant background term")
     a = ap.parse_args()
 
-    x, y = np.loadtxt(a.datafile, unpack=True)
+    x, y = read_scan(a.datafile)
     y = y * 1e12  # A -> pA (keeps the fitter well conditioned)
-    stem = a.datafile.rsplit(".", 1)[0]
+    stem = os.path.splitext(a.datafile)[0]
     fit_bkg = not a.nobkg
 
     print(f"File: {a.datafile}  ({len(x)} points), aperture R = {a.R} mm"

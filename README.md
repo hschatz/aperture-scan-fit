@@ -53,14 +53,24 @@ pip install -r requirements.txt
 
 ## Input file
 
-Two whitespace-separated columns, no header:
+Comma-separated text. Each data line has at least three values:
 
-| column | content | unit |
+| field | content | unit |
 |---|---|---|
-| 1 | aperture position x | mm |
-| 2 | measured current | A |
+| 1 | point index (ignored) | – |
+| 2 | aperture position x | mm |
+| 3 | measured current | A |
 
-See [`example/dec2026_1.dat`](example/dec2026_1.dat).
+Header lines are skipped automatically: any line whose 2nd and 3rd values are not
+numbers is ignored. The file extension does not matter. Example (first lines of
+[`example/dec2026_2.dat`](example/dec2026_2.dat)):
+
+```
+,line1,line1
+,x,y
+0,26.044999999999987,-1.4465288000000003e-15
+1,26.847499999999997,5.2975902e-15
+```
 
 ## Usage
 
@@ -70,7 +80,7 @@ python3 aperture_scan_fit.py <datafile> [--R 4] [--axis 37.92] [--I0 <pA>] [--no
 
 | option | meaning | default |
 |---|---|---|
-| `datafile` | scan file (see above) | `dec2026_1.dat` |
+| `datafile` | scan file (see above) | required |
 | `--R` | aperture radius in mm | 4 |
 | `--axis` | beam-axis position in scan coordinates, mm | 37.92 |
 | `--I0` | known total beam current in **pA**; fixes I0 | free |
@@ -89,16 +99,21 @@ The fit takes about 15 s, mostly for the Δχ² scan in yBeam.
 
 ```bash
 cd example
-python3 ../aperture_scan_fit.py dec2026_1.dat --I0 8.4 --axis 37.92
+python3 ../aperture_scan_fit.py dec2026_2.dat
 ```
 
-8 mm aperture, measured total beam current 8.4 pA. Main results (full output in
-[`example/dec2026_1_fit.txt`](example/dec2026_1_fit.txt)):
+8 mm aperture, total beam current fitted (I0 free). Main results (full output in
+[`example/dec2026_2_fit.txt`](example/dec2026_2_fit.txt)):
 
 | quantity | result |
 |---|---|
-| xBeam − axis | +0.02 ± 0.04 mm |
-| \|yBeam\| | < 0.4 mm (1σ), < 0.7 mm (2σ) |
-| σ | 1.82 ± 0.04 mm (FWHM 4.3 mm) |
+| xBeam − axis (axis 37.92 mm) | +1.14 ± 0.04 mm |
+| \|yBeam\| | < 0.25 mm (1σ), < 0.45 mm (2σ) |
+| σ | 1.00 ± 0.06 mm (FWHM 2.3 mm) |
+| I0 | 24.1 ± 0.4 pA |
 
-![example fit](example/dec2026_1_fit.png)
+Here the beam is much smaller than the aperture, so the scan has a flat top. The
+edges of the flat top are sensitive to yBeam, which is therefore constrained even
+without a measured total current. If you have the total current, add `--I0 <pA>`.
+
+![example fit](example/dec2026_2_fit.png)
